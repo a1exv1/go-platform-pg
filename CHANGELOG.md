@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-20
+## [0.1.0] - 2026-12-19
 
 Первая версия. Требует `github.com/a1exv1/go-platform-core` v0.4.0, `github.com/jackc/pgx/v5` v5.13.0, Go 1.26.
 
