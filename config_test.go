@@ -23,6 +23,7 @@ func TestValidate(t *testing.T) {
 		{"bad ssl mode", with(ok, func(c *Config) { c.SSLMode = "bogus" }), "SSLMode"},
 		{"verify-full", with(ok, func(c *Config) { c.SSLMode = "verify-full" }), ""},
 		{"min above max", with(ok, func(c *Config) { c.MinConns, c.MaxConns = 5, 2 }), "MaxConns"},
+		{"min idle above max", with(ok, func(c *Config) { c.MinIdleConns, c.MaxConns = 5, 2 }), "MinIdleConns"},
 		{"negative max conns", with(ok, func(c *Config) { c.MaxConns = -1 }), "MaxConns"},
 		{"negative min conns", with(ok, func(c *Config) { c.MinConns = -1 }), "MinConns"},
 		{"negative min idle", with(ok, func(c *Config) { c.MinIdleConns = -1 }), "MinIdleConns"},

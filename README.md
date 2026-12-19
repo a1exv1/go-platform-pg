@@ -67,7 +67,7 @@ func main() {
 | `StatementTimeout` | `STATEMENT_TIMEOUT` | не задаётся | ≥ 0 |
 | `MaxConns` | `MAX_CONNS` | `max(4, GOMAXPROCS)` | ≥ `MinConns` |
 | `MinConns` | `MIN_CONNS` | 0 | ≥ 0 |
-| `MinIdleConns` | `MIN_IDLE_CONNS` | 0 | ≥ 0 |
+| `MinIdleConns` | `MIN_IDLE_CONNS` | 0 | ≥ 0; ≤ `MaxConns` |
 | `MaxConnLifetime` | `MAX_CONN_LIFETIME` | `30m` | ≥ 0 |
 | `MaxConnLifetimeJitter` | `MAX_CONN_LIFETIME_JITTER` | `MaxConnLifetime / 10`; отрицательное — без разброса | меньше `MaxConnLifetime` |
 | `MaxConnIdleTime` | `MAX_CONN_IDLE_TIME` | `30m` | ≥ 0 |

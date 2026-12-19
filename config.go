@@ -136,6 +136,9 @@ func (c Config) Validate() error {
 	if r.MinConns > r.MaxConns {
 		errs = append(errs, fmt.Errorf("pg: MaxConns (%d) must not be less than MinConns (%d)", r.MaxConns, r.MinConns))
 	}
+	if r.MinIdleConns > r.MaxConns {
+		errs = append(errs, fmt.Errorf("pg: MaxConns (%d) must not be less than MinIdleConns (%d)", r.MaxConns, r.MinIdleConns))
+	}
 	if c.MaxConnLifetimeJitter > 0 && c.MaxConnLifetimeJitter >= r.MaxConnLifetime {
 		errs = append(errs, fmt.Errorf("pg: MaxConnLifetimeJitter (%v) must be less than MaxConnLifetime (%v)", c.MaxConnLifetimeJitter, r.MaxConnLifetime))
 	}
