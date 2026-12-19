@@ -3,6 +3,7 @@ package pg
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,8 @@ type telemetry struct {
 	base      []attribute.KeyValue // общие атрибуты спанов и метрики операций
 	poolAttr  attribute.KeyValue
 	spanOpts  []trace.SpanStartOption // общий срез: без аллокации на запрос
+	slow      time.Duration           // порог медленного запроса; 0 — выключено
+	log       *slog.Logger
 
 	m     instruments
 	inUse sync.Map // *pgx.Conn → time.Time: начало использования
@@ -70,6 +73,8 @@ func newTelemetry(db *DB) (*telemetry, error) {
 		base:      base,
 		poolAttr:  semconv.DBClientConnectionPoolName(db.opts.name),
 		spanOpts:  []trace.SpanStartOption{trace.WithSpanKind(trace.SpanKindClient)},
+		slow:      c.SlowQueryThreshold,
+		log:       db.opts.logger,
 	}
 	m, err := newInstruments(db.opts.mp.Meter(instrumentationName))
 	if err != nil {
@@ -96,6 +101,7 @@ type opCtx struct {
 	start   time.Time
 	summary string
 	op      string
+	label   string // имя операции для лога медленных запросов
 }
 
 type opCtxKey struct{}
@@ -115,14 +121,16 @@ func opFrom(ctx context.Context) *opCtx {
 // start открывает спан операции. Атрибуты ставятся, только если спан
 // записывается: с noop-провайдером путь запроса не аллоцирует лишнего.
 func (t *telemetry) start(ctx context.Context, summary, op, collection, text string, batchSize int) context.Context {
-	name := summary
+	label := summary
 	switch {
-	case name != "":
+	case label != "":
 	case op != "" && collection != "":
-		name = op + " " + collection
+		label = op + " " + collection
 	case op != "":
-		name = op
-	default:
+		label = op
+	}
+	name := label
+	if name == "" {
 		name = t.namespace
 	}
 	ctx, span := t.tracer.Start(ctx, name, t.spanOpts...)
@@ -146,7 +154,7 @@ func (t *telemetry) start(ctx context.Context, summary, op, collection, text str
 		}
 		span.SetAttributes(attrs...)
 	}
-	return &opCtx{Context: ctx, start: time.Now(), summary: summary, op: op}
+	return &opCtx{Context: ctx, start: time.Now(), summary: summary, op: op, label: label}
 }
 
 // end закрывает спан операции и пишет длительность.
@@ -168,6 +176,23 @@ func (t *telemetry) end(ctx context.Context, err error) {
 	}
 	span.End()
 	t.recordDuration(ctx, d, c, status, errType)
+	if t.slow > 0 && d > t.slow {
+		t.slowQuery(ctx, c.label, d)
+	}
+}
+
+// slowQuery пишет медленный запрос в лог: имя, длительность и порог, без
+// текста и параметров.
+func (t *telemetry) slowQuery(ctx context.Context, name string, d time.Duration) {
+	if name == "" {
+		name = "unnamed"
+	}
+	t.log.LogAttrs(ctx, slog.LevelWarn, "pg: slow query",
+		slog.String("name", t.db.opts.name),
+		slog.String("query", name),
+		slog.Duration("duration", d),
+		slog.Duration("threshold", t.slow),
+	)
 }
 
 func (t *telemetry) recordDuration(ctx context.Context, d time.Duration, c *opCtx, status, errType string) {

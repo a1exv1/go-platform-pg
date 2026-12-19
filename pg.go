@@ -105,8 +105,8 @@ func installHooks(pc *pgxpool.Config, db *DB) {
 		return err
 	}
 	pc.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
-		var err error
-		if userAfter != nil {
+		err := db.loadTypes(ctx, conn)
+		if err == nil && userAfter != nil {
 			err = userAfter(ctx, conn)
 		}
 		db.conn.recordConnect(ctx, err)
