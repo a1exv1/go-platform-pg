@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -40,9 +39,13 @@ type telemetry struct {
 	slow      time.Duration           // порог медленного запроса; 0 — выключено
 	log       *slog.Logger
 
-	m     instruments
-	inUse sync.Map // *pgx.Conn → time.Time: начало использования
+	m instruments
 }
+
+// acquiredKey — ключ PgConn.CustomData: время, когда соединение взяли из
+// пула. Значение живёт вместе с соединением, поэтому угнанное (Hijack, LISTEN)
+// соединение не оставляет состояния в трейсере.
+const acquiredKey = "go-platform-pg.acquired"
 
 var (
 	_ pgx.QueryTracer       = (*telemetry)(nil)
@@ -336,18 +339,22 @@ func (t *telemetry) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data p
 	if errors.Is(data.Err, context.DeadlineExceeded) {
 		t.m.timeouts.Add(ctx, 1, attrs)
 	}
-	if data.Err == nil && data.Conn != nil {
-		t.inUse.Store(data.Conn, now)
+	if data.Err == nil && data.Conn != nil && data.Conn.PgConn() != nil {
+		data.Conn.PgConn().CustomData()[acquiredKey] = now
 	}
 }
 
 // TraceRelease — pgxpool.ReleaseTracer.
 func (t *telemetry) TraceRelease(_ *pgxpool.Pool, data pgxpool.TraceReleaseData) {
-	v, ok := t.inUse.LoadAndDelete(data.Conn)
+	if data.Conn == nil || data.Conn.PgConn() == nil {
+		return
+	}
+	custom := data.Conn.PgConn().CustomData()
+	start, ok := custom[acquiredKey].(time.Time)
 	if !ok {
 		return
 	}
-	start, _ := v.(time.Time)
+	delete(custom, acquiredKey)
 	t.m.useTime.Record(context.Background(), time.Since(start).Seconds(), metric.WithAttributes(t.poolAttr))
 }
 

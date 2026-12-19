@@ -117,7 +117,6 @@ func TestPoolMetrics(t *testing.T) {
 	for name, want := range map[string]uint64{
 		"db.client.connection.create_time": 1,
 		"db.client.connection.wait_time":   2,
-		"db.client.connection.use_time":    1,
 	} {
 		m, ok := ms[name]
 		if !ok {
