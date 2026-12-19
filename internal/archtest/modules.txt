@@ -1,0 +1,99 @@
+# Разрешённый граф модулей: go list -m all модуля github.com/a1exv1/go-platform-pg.
+# TestModuleGraphAllowed падает на модуле вне списка: добавляйте его осознанно,
+# проверив, откуда он пришёл (go mod why -m <module>).
+#
+# Пометка «только через testcontainers» — модуль приходит в граф только из-за
+# pg/pgtest и интеграционных тестов. Такой модуль не должен давать пакеты в граф
+# пакета pg (go list -deps): это тоже проверяет тест.
+github.com/a1exv1/go-platform-core
+github.com/a1exv1/go-platform-pg
+github.com/caarlos0/env/v11
+github.com/cespare/xxhash/v2
+github.com/davecgh/go-spew
+github.com/go-logr/logr
+github.com/go-logr/stdr
+github.com/google/go-cmp
+github.com/google/uuid
+github.com/jackc/pgpassfile
+github.com/jackc/pgservicefile
+github.com/jackc/pgx/v5
+github.com/jackc/puddle/v2
+github.com/kr/pretty
+github.com/pmezard/go-difflib
+github.com/stretchr/objx
+github.com/stretchr/testify
+go.opentelemetry.io/auto/sdk
+go.opentelemetry.io/otel
+go.opentelemetry.io/otel/log
+go.opentelemetry.io/otel/log/global
+go.opentelemetry.io/otel/metric
+go.opentelemetry.io/otel/metric/x
+go.opentelemetry.io/otel/sdk
+go.opentelemetry.io/otel/sdk/metric
+go.opentelemetry.io/otel/trace
+go.uber.org/goleak
+go.yaml.in/yaml/v3
+golang.org/x/mod
+golang.org/x/sync
+golang.org/x/sys
+golang.org/x/text
+golang.org/x/tools
+gopkg.in/check.v1
+gopkg.in/yaml.v3
+dario.cat/mergo # только через testcontainers
+github.com/AdaLogics/go-fuzz-headers # только через testcontainers
+github.com/Azure/go-ansiterm # только через testcontainers
+github.com/Microsoft/go-winio # только через testcontainers
+github.com/cenkalti/backoff/v4 # только через testcontainers
+github.com/containerd/errdefs # только через testcontainers
+github.com/containerd/errdefs/pkg # только через testcontainers
+github.com/containerd/log # только через testcontainers
+github.com/containerd/platforms # только через testcontainers
+github.com/containerd/typeurl/v2 # только через testcontainers
+github.com/cpuguy83/dockercfg # только через testcontainers
+github.com/creack/pty # только через testcontainers
+github.com/distribution/reference # только через testcontainers
+github.com/docker/go-connections # только через testcontainers
+github.com/docker/go-units # только через testcontainers
+github.com/ebitengine/purego # только через testcontainers
+github.com/felixge/httpsnoop # только через testcontainers
+github.com/go-ole/go-ole # только через testcontainers
+github.com/gogo/protobuf # только через testcontainers
+github.com/klauspost/compress # только через testcontainers
+github.com/lufia/plan9stats # только через testcontainers
+github.com/magiconair/properties # только через testcontainers
+github.com/mdelapenya/tlscert # только через testcontainers
+github.com/moby/docker-image-spec # только через testcontainers
+github.com/moby/go-archive # только через testcontainers
+github.com/moby/moby/api # только через testcontainers
+github.com/moby/moby/client # только через testcontainers
+github.com/moby/patternmatcher # только через testcontainers
+github.com/moby/sys/mount # только через testcontainers
+github.com/moby/sys/mountinfo # только через testcontainers
+github.com/moby/sys/reexec # только через testcontainers
+github.com/moby/sys/sequential # только через testcontainers
+github.com/moby/sys/user # только через testcontainers
+github.com/moby/sys/userns # только через testcontainers
+github.com/moby/term # только через testcontainers
+github.com/opencontainers/go-digest # только через testcontainers
+github.com/opencontainers/image-spec # только через testcontainers
+github.com/power-devops/perfstat # только через testcontainers
+github.com/russross/blackfriday # только через testcontainers
+github.com/santhosh-tekuri/jsonschema/v5 # только через testcontainers
+github.com/shirou/gopsutil/v4 # только через testcontainers
+github.com/sirupsen/logrus # только через testcontainers
+github.com/testcontainers/testcontainers-go # только через testcontainers
+github.com/testcontainers/testcontainers-go/modules/postgres # только через testcontainers
+github.com/tklauser/go-sysconf # только через testcontainers
+github.com/tklauser/numcpus # только через testcontainers
+github.com/yusufpapurcu/wmi # только через testcontainers
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp # только через testcontainers
+golang.org/x/crypto # только через testcontainers
+golang.org/x/net # только через testcontainers
+golang.org/x/term # только через testcontainers
+golang.org/x/time # только через testcontainers
+google.golang.org/genproto/googleapis/rpc # только через testcontainers
+google.golang.org/grpc # только через testcontainers
+google.golang.org/protobuf # только через testcontainers
+gotest.tools/v3 # только через testcontainers
+pgregory.net/rapid # только через testcontainers

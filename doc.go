@@ -1,5 +1,21 @@
-// Package pg — модуль платформы для PostgreSQL на pgx v5: пул как
-// lifecycle.Component и health.Checker, конфиг по контракту платформы,
-// сменяемые учётные данные через поставщика, транзакции через контекст,
-// трейсы и метрики OpenTelemetry по semantic conventions БД.
+// Package pg — модуль платформы для PostgreSQL на pgx v5.
+//
+// [New] создаёт пул без сетевого I/O; [*DB] — компонент lifecycle
+// (Start, Stop) и проверка здоровья (Name, Check; в readiness —
+// health.Optional()). Запросы идут через родной пул ([DB.Pool]) или через
+// исполнитель из контекста ([DB.Executor]): код sqlc работает как есть.
+//
+// Транзакции передаются через контекст. Use case объявляет порт
+// Do(ctx, fn) error; ему удовлетворяют [*DB] и [*Transactor], поэтому use
+// case не импортирует ни pg, ни pgx. Хуки после фиксации — [DB.AfterCommit],
+// выход из транзакции — [DB.Detach], транзакция для библиотек, которым
+// нужна pgx.Tx, — [DB.Tx].
+//
+// Учётные данные можно менять без перезапуска: [WithCredentials] задаёт
+// поставщика, которого пул вызывает при каждом новом соединении.
+//
+// Спаны и метрики следуют semantic conventions OpenTelemetry для БД;
+// имя спана берётся из комментария sqlc "-- name: GetOrder :one".
+//
+// Пакет pgtest запускает Postgres в контейнере для интеграционных тестов.
 package pg

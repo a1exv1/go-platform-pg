@@ -27,16 +27,31 @@ jobs:
       contents: read
       security-events: write # SARIF golangci-lint в code scanning
 
+  # Модуль examples/ (свой go.mod с River): рецепты README проверяются тем же workflow.
+  examples:
+    name: examples
+    uses: a1exv1/go-platform-ci/.github/workflows/go-library.yml@v0.5.0
+    with:
+      working-directory: examples
+      artifact-prefix: examples-
+    permissions:
+      contents: read
+      security-events: write # SARIF golangci-lint в code scanning
+
   # Единственная обязательная проверка для защиты main: падает, если задача выше упала
   # или отменена. skipped допустим: по расписанию выполняется только vuln.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [library]
+    needs: [library, examples]
     runs-on: ubuntu-24.04
     permissions: {}
     steps:
       - name: check results
         env:
-          RESULT: ${{ needs.library.result }}
-        run: test "$RESULT" = success || test "$RESULT" = skipped
+          LIBRARY: ${{ needs.library.result }}
+          EXAMPLES: ${{ needs.examples.result }}
+        run: |
+          for r in "$LIBRARY" "$EXAMPLES"; do
+            test "$r" = success || test "$r" = skipped || exit 1
+          done

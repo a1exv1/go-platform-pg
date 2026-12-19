@@ -4,4 +4,28 @@
 
 ## [Unreleased]
 
-[Unreleased]: https://github.com/a1exv1/go-platform-pg/commits/main
+## [0.1.0] - 2026-12-19
+
+Первая версия. Требует `github.com/a1exv1/go-platform-core` v0.4.0, `github.com/jackc/pgx/v5` v5.13.0, Go 1.26.
+
+### Добавлено
+
+- Пакет `pg`:
+  - `Config` (поля и переменные окружения — в README), `Config.Validate`. Переменные libpq и файлы `~/.pgpass`, `~/.postgresql/*` не влияют на подключение; заданные `PGSERVICE`/`PGSERVICEFILE` дают ошибку `New` с именем переменной.
+  - `New(cfg, opts...) (*DB, error)` — пул без сетевого I/O. `*DB` реализует `lifecycle.Component` (`Start` — `Ping` и предупреждение о соединении без TLS; `Stop` — закрытие пула с дедлайном) и `health.Checker` (`Name`, `Check` — `Ping` и последняя попытка соединения; регистрировать как `health.Optional()`).
+  - `DB.Pool() *pgxpool.Pool` — родной пул.
+  - Опции `WithLogger`, `WithTracerProvider`, `WithMeterProvider`, `WithName`, `WithCredentials`, `WithTypes`, `WithQueryText`, `WithTxFinishTimeout`, `WithPoolConfig`.
+  - Учётные данные: `Credentials`, `CredentialsFunc` — поставщик вызывается при каждом новом соединении.
+  - Транзакции через контекст: `DB.Do`, `DB.Transactor(opts...) *Transactor`, `Transactor.Do`; опции `TxIsolation`, `TxReadOnly`, `TxSavepoint`, `TxRetry`; `DB.AfterCommit`, `DB.Detach`.
+  - Исполнитель и транзакция из контекста: интерфейс `Executor` (методы sqlc `DBTX` для pgx/v5), `DB.Executor`, `DB.Tx`.
+  - Ошибки `ErrTxOptionsConflict`, `ErrTxDone`, `ErrTxOwned`.
+  - Трейсы (spans kind client, имя — из комментария sqlc) и метрики по semantic conventions v1.45.0: `db.client.operation.duration`, `db.client.connection.*`, `platform.pg.tx.retries`. Лог медленных запросов (`SlowQueryThreshold`).
+- Пакет `pgtest`: `Start`, `Server.Close`, `Server.Config`, `Server.DB`, `Server.AdminConfig`; опции `WithImage` (по умолчанию `postgres:18-alpine`), `WithMigrate`. Каждый тест получает свою базу из мигрированного шаблона.
+- Модуль `examples/` с рецептом «задача River в той же транзакции».
+
+### Что сделать руками
+
+Ничего.
+
+[Unreleased]: https://github.com/a1exv1/go-platform-pg/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/a1exv1/go-platform-pg/releases/tag/v0.1.0
