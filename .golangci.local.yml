@@ -1,0 +1,40 @@
+# Локальная часть конфига golangci-lint: task lint-config дописывает её к эталону, встроенному
+# в platform-ci (слои hygiene и golden-path), и собирает .golangci.yml (не коммитится).
+# Правила depguard — прямые импорты; имена с префиксом local-. Транзитивный граф пакетов
+# и граф модулей проверяет internal/archtest.
+linters:
+  settings:
+    depguard:
+      rules:
+        local-pg:
+          list-mode: lax
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/pgtest/**"
+          deny:
+            - pkg: google.golang.org/grpc
+              desc: gRPC в графе библиотек запрещён
+            - pkg: github.com/a1exv1/go-platform-otelx
+              desc: модули технологий не зависят друг от друга; инструментирование — через OTel API
+            - pkg: github.com/a1exv1/go-platform-httpserver
+              desc: модули технологий не зависят друг от друга
+            - pkg: github.com/prometheus
+              desc: метрики — через OTel API
+            - pkg: github.com/testcontainers
+              desc: testcontainers — только в pgtest и тестах
+            - pkg: github.com/hashicorp/vault
+              desc: клиент хранилища секретов не входит в модуль (ADR 0011 шаблона)
+            - pkg: go.opentelemetry.io/otel/sdk
+              desc: провайдеры передаются опциями, SDK — забота сервиса
+            - pkg: github.com/a1exv1/go-platform-pg/pgtest
+              desc: пакет pg не импортирует pgtest
+        local-pgtest:
+          list-mode: lax
+          files:
+            - "**/pgtest/**"
+          deny:
+            - pkg: google.golang.org/grpc
+              desc: gRPC в графе библиотек запрещён
+            - pkg: github.com/a1exv1/go-platform-otelx
+              desc: модули технологий не зависят друг от друга
