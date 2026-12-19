@@ -48,6 +48,8 @@ type pinger interface {
 // Переменные libpq не влияют на конфиг, кроме PGSERVICE и PGSERVICEFILE:
 // pgx читает их сам, и при них New может вернуть ошибку, которая называет
 // переменную.
+//
+//nolint:contextcheck // New не делает I/O; контекст pgxpool — только для фона
 func New(cfg Config, opts ...Option) (*DB, error) {
 	o := newOptions(opts)
 	if err := cfg.Validate(); err != nil {
@@ -74,6 +76,8 @@ func New(cfg Config, opts ...Option) (*DB, error) {
 		o.poolConfig(pc)
 	}
 	installHooks(pc, db)
+	// pgxpool берёт из ctx только значения для фонового пополнения пула:
+	// у New нет контекста вызова, и он не нужен.
 	pool, err := pgxpool.NewWithConfig(context.Background(), pc)
 	if err != nil {
 		return nil, fmt.Errorf("pg: create pool: %w", err)

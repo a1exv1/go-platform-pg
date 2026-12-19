@@ -1,0 +1,14 @@
+# Локальная часть конфига golangci-lint модуля examples: task lint-config
+# дописывает её к эталону platform-ci. Модуль — рецепты для README;
+# клиент очереди разрешён только здесь, поэтому своих запретов нет.
+linters:
+  settings:
+    depguard:
+      rules:
+        local-examples:
+          list-mode: lax
+          files:
+            - "$all"
+          deny:
+            - pkg: google.golang.org/grpc
+              desc: gRPC в графе библиотек запрещён
