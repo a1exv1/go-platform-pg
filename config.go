@@ -212,6 +212,7 @@ func poolConfig(c Config) (*pgxpool.Config, error) {
 	}
 	cc := pc.ConnConfig
 	cc.ConnectTimeout = c.ConnectTimeout
+	cc.User = c.User // пустое имя pgx заменил бы именем пользователя ОС
 	cc.Password = ""
 	cc.RuntimeParams = runtimeParams(c)
 
