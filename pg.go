@@ -24,6 +24,10 @@ type DB struct {
 	opts   options
 	conn   *connState
 
+	// begin открывает корневую транзакцию; в тестах подменяется.
+	begin   func(ctx context.Context, o pgx.TxOptions) (pgx.Tx, error)
+	retries retryRecorder
+
 	closeOnce sync.Once
 	closed    chan struct{}
 	stopLog   sync.Once
@@ -70,6 +74,8 @@ func New(cfg Config, opts ...Option) (*DB, error) {
 	}
 	db.pool = pool
 	db.pinger = pool
+	db.begin = pool.BeginTx
+	db.retries = noopRetries{}
 	return db, nil
 }
 
