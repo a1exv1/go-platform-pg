@@ -135,10 +135,11 @@ func (db *DB) doRoot(ctx context.Context, o txOptions, fn func(ctx context.Conte
 	attempts := max(o.attempts, 1)
 	for n := 1; ; n++ {
 		err := db.attempt(ctx, o, fn)
-		if err == nil || n >= attempts || !retryable(err) {
+		code := retryCode(err)
+		if err == nil || n >= attempts || code == "" {
 			return err
 		}
-		db.retries.recordRetry(ctx)
+		db.retries.recordRetry(ctx, code)
 		if werr := wait(ctx, backoff(n)); werr != nil {
 			return errors.Join(err, werr)
 		}
@@ -211,14 +212,14 @@ func (db *DB) finish(ctx context.Context, f func(context.Context) error, op stri
 	return f(withTxOp(fctx, op))
 }
 
-// retryable сообщает, есть ли в цепочке ошибки SQLSTATE, при котором
-// транзакцию можно повторить.
-func retryable(err error) bool {
+// retryCode возвращает SQLSTATE из цепочки ошибки, при котором
+// транзакцию можно повторить, или пустую строку.
+func retryCode(err error) string {
 	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) {
-		return false
+	if errors.As(err, &pgErr) && (pgErr.Code == "40001" || pgErr.Code == "40P01") {
+		return pgErr.Code
 	}
-	return pgErr.Code == "40001" || pgErr.Code == "40P01"
+	return ""
 }
 
 // backoff — пауза перед повтором n (с 1): min(10ms·2^(n-1), 500ms) с
@@ -256,12 +257,7 @@ func lower(op string) string {
 	}
 }
 
-// retryRecorder считает повторы транзакций; задача метрик подставляет
-// счётчик platform.pg.tx.retries.
+// retryRecorder считает повторы транзакций (platform.pg.tx.retries).
 type retryRecorder interface {
-	recordRetry(ctx context.Context)
+	recordRetry(ctx context.Context, code string)
 }
-
-type noopRetries struct{}
-
-func (noopRetries) recordRetry(context.Context) {}

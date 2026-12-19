@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/multitracer"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/metric"
 )
 
 // DB — пул соединений PostgreSQL как компонент платформы: реализует
@@ -27,6 +28,8 @@ type DB struct {
 	// begin открывает корневую транзакцию; в тестах подменяется.
 	begin   func(ctx context.Context, o pgx.TxOptions) (pgx.Tx, error)
 	retries retryRecorder
+	tel     *telemetry
+	metrics metric.Registration
 
 	closeOnce sync.Once
 	closed    chan struct{}
@@ -64,6 +67,9 @@ func New(cfg Config, opts ...Option) (*DB, error) {
 		conn:   &connState{log: o.logger},
 		closed: make(chan struct{}),
 	}
+	if db.tel, err = newTelemetry(db); err != nil {
+		return nil, err
+	}
 	if o.poolConfig != nil {
 		o.poolConfig(pc)
 	}
@@ -75,7 +81,11 @@ func New(cfg Config, opts ...Option) (*DB, error) {
 	db.pool = pool
 	db.pinger = pool
 	db.begin = pool.BeginTx
-	db.retries = noopRetries{}
+	db.retries = db.tel
+	if db.metrics, err = db.tel.observePool(db); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	return db, nil
 }
 
@@ -103,7 +113,7 @@ func installHooks(pc *pgxpool.Config, db *DB) {
 		return err
 	}
 
-	var t pgx.QueryTracer = &tracer{db: db}
+	var t pgx.QueryTracer = db.tel
 	if userTracer != nil {
 		t = multitracer.New(t, userTracer)
 	}
@@ -128,27 +138,6 @@ func (db *DB) setCredentials(ctx context.Context, cc *pgx.ConnConfig) error {
 	}
 	cc.Password = c.Password.Value()
 	return nil
-}
-
-// tracer — трейсер модуля. Отмечает неудачные попытки соединения.
-type tracer struct {
-	db *DB
-}
-
-func (*tracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
-	return ctx
-}
-
-func (*tracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
-
-func (*tracer) TraceConnectStart(ctx context.Context, _ pgx.TraceConnectStartData) context.Context {
-	return ctx
-}
-
-func (t *tracer) TraceConnectEnd(ctx context.Context, data pgx.TraceConnectEndData) {
-	if data.Err != nil {
-		t.db.conn.recordConnect(ctx, data.Err)
-	}
 }
 
 // Pool возвращает родной пул pgx.
@@ -224,6 +213,9 @@ func (db *DB) closePool() {
 	db.closeOnce.Do(func() {
 		go func() {
 			db.pool.Close()
+			if db.metrics != nil {
+				_ = db.metrics.Unregister()
+			}
 			close(db.closed)
 		}()
 	})
