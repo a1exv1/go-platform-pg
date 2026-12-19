@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/multitracer"
@@ -157,4 +158,28 @@ func (*recordingTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.
 
 func (r *recordingTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {
 	r.called = true
+}
+
+// Одна неудачная попытка при пополнении пула не должна держать Check в
+// ошибке, пока пул не откроет следующее соединение (до MaxConnLifetime):
+// ошибка устаревает через 2×HealthCheckPeriod без новых неудач.
+func TestConnErrorExpires(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	s := &connState{log: slog.New(slog.DiscardHandler), ttl: 2 * time.Minute, now: func() time.Time { return now }}
+	errVault := errors.New("vault: permission denied")
+	s.recordConnect(t.Context(), errVault)
+	now = now.Add(time.Minute)
+	if !errors.Is(s.lastErr(), errVault) {
+		t.Fatalf("lastErr within ttl = %v, want provider error", s.lastErr())
+	}
+	s.recordConnect(t.Context(), errVault) // новая неудача продлевает ошибку
+	now = now.Add(90 * time.Second)
+	if !errors.Is(s.lastErr(), errVault) {
+		t.Fatalf("lastErr after a repeated failure = %v, want provider error", s.lastErr())
+	}
+	now = now.Add(time.Minute)
+	if err := s.lastErr(); err != nil {
+		t.Fatalf("lastErr after ttl = %v, want nil", err)
+	}
 }

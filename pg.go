@@ -66,7 +66,7 @@ func New(cfg Config, opts ...Option) (*DB, error) {
 	db := &DB{
 		cfg:    r,
 		opts:   o,
-		conn:   &connState{log: o.logger},
+		conn:   &connState{log: o.logger, ttl: 2 * r.HealthCheckPeriod, now: time.Now},
 		closed: make(chan struct{}),
 	}
 	if db.tel, err = newTelemetry(db); err != nil {
@@ -229,7 +229,8 @@ func (db *DB) closePool() {
 // последней попытки открыть новое соединение. Если Ping прошёл, а
 // последняя попытка упала (например, поставщик учётных данных недоступен),
 // Check возвращает "pg: last connection attempt failed: …": так сбой виден
-// при живых старых соединениях.
+// при живых старых соединениях. Ошибка устаревает через 2×HealthCheckPeriod
+// без новых неудачных попыток.
 //
 // Поэтому в readiness проверку регистрируют как health.Optional(): иначе
 // сбой хранилища секретов выведет под из балансировки при рабочих
