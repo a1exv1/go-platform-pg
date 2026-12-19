@@ -27,14 +27,15 @@ type Config struct {
 }
 
 func main() {
-	var cfg Config
-	if err := config.Load(&cfg); err != nil { /* … */ }
+	cfg, err := config.Load[Config]()
+	if err != nil { /* … */ }
 
 	db, err := pg.New(cfg.PG)
 	if err != nil { /* … */ }
 
 	app := lifecycle.New(lifecycle.ServicePreset())
 	app.Add("postgres", db)
+	hl := health.New()
 	hl.AddReadiness(db, health.Optional())
 
 	orders := orderRepo{db: db}       // адаптер: db.Executor(ctx)
@@ -128,7 +129,7 @@ func (r orderRepo) Insert(ctx context.Context, o Order) error {
 
 Спаны (kind client) на запрос, batch и `COPY`. Имя спана — имя запроса из комментария sqlc (`-- name: GetOrder :one` → `GetOrder`); у служебных команд транзакций `Do` — `BEGIN`, `COMMIT` и т. д.; иначе — `db.namespace`. Текст SQL как имя не используется.
 
-`db.query.text` по умолчанию не пишется, включается `WithQueryText()`. Это отступление от рекомендации semconv: рукописный SQL может содержать литералы, а бэкенд трейсов защищён хуже базы. Параметры запроса не пишутся никогда.
+`db.query.text` по умолчанию не пишется, включается `WithQueryText()`. Это отступление от рекомендации semconv: рукописный SQL может содержать литералы, а бэкенд трейсов защищён хуже базы. Параметры запроса не пишутся никогда. Описание статуса спана с ошибкой — только `SQLSTATE <код>` или тип ошибки: текст ошибок Postgres и pgx может содержать значения (`invalid input syntax for type integer: "…"`). Полный текст ошибки пишется только при `WithQueryText()`.
 
 Метрики: `db.client.operation.duration` (stable), метрики пула `db.client.connection.*` и `platform.pg.tx.retries`. Метрики пула в semconv имеют статус Development: их имена могут измениться вместе с semconv.
 
@@ -154,7 +155,7 @@ func (q *Queue) EnqueueReport(ctx context.Context, id int64) error {
 	if !ok {
 		return errors.New("queue: EnqueueReport must run inside a transaction")
 	}
-	_, err := q.river.InsertTx(ctx, tx, ReportArgs{ID: id}, nil)
+	_, err := q.river.InsertTx(ctx, tx, ReportArgs{OrderID: id}, nil)
 	return err
 }
 ```

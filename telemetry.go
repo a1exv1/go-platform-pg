@@ -175,12 +175,26 @@ func (t *telemetry) end(ctx context.Context, err error) {
 			attrs = append(attrs, semconv.DBResponseStatusCode(status))
 		}
 		span.SetAttributes(attrs...)
-		span.SetStatus(codes.Error, err.Error())
+		span.SetStatus(codes.Error, t.statusDescription(err, status, errType))
 	}
 	span.End()
 	t.recordDuration(ctx, d, c, status, errType)
 	if t.slow > 0 && d > t.slow {
 		t.slowQuery(ctx, c.label, d)
+	}
+}
+
+// statusDescription — описание статуса спана. Текст ошибок Postgres и pgx
+// может содержать значения параметров, поэтому без WithQueryText в спан
+// идёт только код: SQLSTATE или тип ошибки.
+func (t *telemetry) statusDescription(err error, status, errType string) string {
+	switch {
+	case t.queryText:
+		return err.Error()
+	case status != "":
+		return "SQLSTATE " + status
+	default:
+		return errType
 	}
 }
 

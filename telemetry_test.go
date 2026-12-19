@@ -3,6 +3,7 @@ package pg
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -264,4 +265,39 @@ func TestNoopProvidersNoAllocsOnHotPath(t *testing.T) {
 	if n > 2 {
 		t.Fatalf("allocs per query = %v, want ≤ 2", n)
 	}
+}
+
+// Текст ошибки Postgres и pgx может содержать значения параметров
+// (22P02 «invalid input syntax … "4111…"», ошибки кодирования pgx). Без
+// WithQueryText в статус спана идёт только код.
+func TestErrorStatusHidesValues(t *testing.T) {
+	t.Parallel()
+	const secret = "4111111111111111"
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"sqlstate", &pgconn.PgError{Code: "22P02", Message: `invalid input syntax for type integer: "` + secret + `"`}, "SQLSTATE 22P02"},
+		{"encode", fmt.Errorf("failed to encode args[0]: unable to encode %q", secret), "_OTHER"},
+		{"canceled", context.Canceled, "context.Canceled"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			e := newTelemetryEnv(t, telemetryConfig())
+			e.query(t.Context(), "SELECT $1::int", tt.err)
+			if got := e.onlySpan(t).Status().Description; got != tt.want {
+				t.Fatalf("status description = %q, want %q", got, tt.want)
+			}
+		})
+	}
+	t.Run("WithQueryText keeps the message", func(t *testing.T) {
+		t.Parallel()
+		e := newTelemetryEnv(t, telemetryConfig(), WithQueryText())
+		e.query(t.Context(), "SELECT $1::int", &pgconn.PgError{Code: "22P02", Message: secret})
+		if got := e.onlySpan(t).Status().Description; !strings.Contains(got, secret) {
+			t.Fatalf("status description = %q, want the full error", got)
+		}
+	})
 }
