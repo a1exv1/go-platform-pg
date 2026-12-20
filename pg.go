@@ -109,6 +109,10 @@ func installHooks(pc *pgxpool.Config, db *DB) {
 		return err
 	}
 	pc.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		// ctx несёт значения контекста Acquire: если соединение открыл
+		// BEGIN, без сброса метки запросы AfterConnect попали бы в трейсер
+		// как BEGIN.
+		ctx = withTxOp(ctx, "")
 		err := db.loadTypes(ctx, conn)
 		if err == nil && userAfter != nil {
 			err = userAfter(ctx, conn)
@@ -152,7 +156,9 @@ func (db *DB) Pool() *pgxpool.Pool { return db.pool }
 func (db *DB) Name() string { return db.opts.name }
 
 // Start открывает соединение и выполняет на нём Ping. При ошибке пул
-// закрывается: компонент, не прошедший Start, не оставляет горутин.
+// закрывается: компонент, не прошедший Start, не оставляет горутин. Если
+// соединение пула кто-то держит, закрытие ждёт его возврата не дольше ctx
+// и продолжается в фоне.
 //
 // Если SSLMode не disable, а соединение установлено без TLS (prefer
 // откатился на открытый текст), Start пишет предупреждение
@@ -161,7 +167,10 @@ func (db *DB) Start(ctx context.Context) error {
 	began := time.Now()
 	if err := db.ping(ctx); err != nil {
 		db.closePool()
-		<-db.closed
+		select {
+		case <-db.closed:
+		case <-ctx.Done():
+		}
 		return err
 	}
 	db.opts.logger.LogAttrs(ctx, slog.LevelInfo, "pg: started",

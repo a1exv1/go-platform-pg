@@ -64,7 +64,7 @@ func main() {
 | `ApplicationName` | `APPLICATION_NAME` | не задаётся | — |
 | `SearchPath` | `SEARCH_PATH` | умолчание сервера | — |
 | `ConnectTimeout` | `CONNECT_TIMEOUT` | `5s` | ≥ 0 |
-| `StatementTimeout` | `STATEMENT_TIMEOUT` | не задаётся | ≥ 0 |
+| `StatementTimeout` | `STATEMENT_TIMEOUT` | не задаётся | ≥ 0; округляется вверх до миллисекунд |
 | `MaxConns` | `MAX_CONNS` | `max(4, GOMAXPROCS)` | ≥ `MinConns` |
 | `MinConns` | `MIN_CONNS` | 0 | ≥ 0 |
 | `MinIdleConns` | `MIN_IDLE_CONNS` | 0 | ≥ 0; ≤ `MaxConns` |
@@ -241,12 +241,13 @@ func TestOrders(t *testing.T) {
 }
 ```
 
-Образ по умолчанию — `postgres:18-alpine` (`pgtest.WithImage`).
+Образ по умолчанию — `postgres:18-alpine` (`pgtest.WithImage`). Служебные соединения `pgtest` (миграция шаблона, создание и удаление баз) не читают переменные `PG*`, кроме `PGSERVICE` и `PGSERVICEFILE`.
 
 ## Ограничения
 
 - `PGSERVICE` и `PGSERVICEFILE` pgx читает сам, и отменить это нельзя. Если такой сервис не найден, `New` возвращает ошибку с именем переменной. Не задавайте их в окружении сервиса.
 - `Stop` ждёт возврата занятых соединений: `pgxpool.Close` не принимает контекст. По дедлайну `Stop` возвращает `pg: close: connections still in use` и закрывает пул в фоне.
+- Если `Start` упал, он закрывает пул и ждёт этого не дольше своего `ctx`: соединение, взятое из `Pool()` до `Start`, не задержит запуск. Закрытие продолжается в фоне.
 - Отмена контекста во время запроса закрывает соединение (поведение pgx по умолчанию). Транзакцию откатывает сервер, пул открывает новое соединение. Отправить `CancelRequest` вместо закрытия можно через `WithPoolConfig` (`ConnConfig.BuildContextWatcherHandler`).
 - `Check` занимает соединение пула: при исчерпанном пуле проверка ждёт свободное до таймаута `health` и падает.
 

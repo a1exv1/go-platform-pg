@@ -30,3 +30,24 @@ func Build(kvs []KV) string {
 	}
 	return b.String()
 }
+
+// EnvDefaults — значения по умолчанию libpq для параметров, которые pgx
+// иначе взял бы из переменных PG*. Явный ключ в строке подключения
+// перекрывает переменную окружения; RuntimeParams (PGOPTIONS, PGTZ,
+// PGAPPNAME) вызывающий заменяет сам после разбора.
+func EnvDefaults() []KV {
+	return []KV{
+		{Key: "sslcert", Value: ""},
+		{Key: "sslkey", Value: ""},
+		{Key: "sslpassword", Value: ""},
+		{Key: "sslcertmode", Value: "allow"},
+		{Key: "sslsni", Value: "1"},
+		{Key: "sslnegotiation", Value: "postgres"},
+		{Key: "passfile", Value: ""},
+		{Key: "target_session_attrs", Value: "any"},
+		{Key: "channel_binding", Value: "prefer"},
+		{Key: "require_auth", Value: ""},
+		{Key: "min_protocol_version", Value: "3.0"},
+		{Key: "max_protocol_version", Value: "3.0"},
+	}
+}

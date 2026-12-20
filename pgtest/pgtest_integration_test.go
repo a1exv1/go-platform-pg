@@ -103,3 +103,21 @@ func TestMigrateError(t *testing.T) {
 		t.Fatalf("Start = %v, %v; want migration error and nil server", s, err)
 	}
 }
+
+// TestAdminIgnoresLibpqEnv: служебное соединение pgtest не читает PG*:
+// каждая переменная ниже сама по себе сорвала бы подключение.
+func TestAdminIgnoresLibpqEnv(t *testing.T) {
+	for k, v := range map[string]string{
+		"PGTARGETSESSIONATTRS": "standby",
+		"PGCHANNELBINDING":     "require",
+		"PGREQUIREAUTH":        "md5",
+		"PGOPTIONS":            "-c default_transaction_read_only=on",
+		"PGSSLCERTMODE":        "require",
+	} {
+		t.Setenv(k, v)
+	}
+	cfg := srv.Config(t)
+	if cfg.Database == "" {
+		t.Fatal("empty database name")
+	}
+}

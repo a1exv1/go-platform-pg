@@ -25,6 +25,7 @@ const (
 	adminUser      = "postgres"
 	adminPassword  = "postgres"
 	cleanupTimeout = 30 * time.Second
+	connectTimeout = "10" // секунды
 )
 
 // Server — запущенный контейнер Postgres с мигрированной шаблонной базой.
@@ -87,17 +88,25 @@ func (s *Server) init(ctx context.Context, migrate func(context.Context, *pgx.Co
 	return s.admin(ctx, "ALTER DATABASE "+pgx.Identifier{templateDB}.Sanitize()+" WITH is_template = true")
 }
 
-// connect открывает соединение суперпользователя с базой.
+// connect открывает соединение суперпользователя с базой. Переменные PG*
+// на него не влияют, кроме PGSERVICE и PGSERVICEFILE: их pgx читает сам.
 func (s *Server) connect(ctx context.Context, database string) (*pgx.Conn, error) {
-	cs := connstr.Build([]connstr.KV{
+	kvs := []connstr.KV{
 		{Key: "host", Value: s.host},
 		{Key: "port", Value: strconv.Itoa(int(s.port))},
 		{Key: "dbname", Value: database},
 		{Key: "user", Value: adminUser},
 		{Key: "password", Value: adminPassword},
 		{Key: "sslmode", Value: "disable"},
-	})
-	conn, err := pgx.Connect(ctx, cs)
+		{Key: "sslrootcert", Value: ""},
+		{Key: "connect_timeout", Value: connectTimeout},
+	}
+	cc, err := pgx.ParseConfig(connstr.Build(append(kvs, connstr.EnvDefaults()...)))
+	if err != nil {
+		return nil, fmt.Errorf("pgtest: connect to %s: %w", database, err)
+	}
+	cc.RuntimeParams = map[string]string{}
+	conn, err := pgx.ConnectConfig(ctx, cc)
 	if err != nil {
 		return nil, fmt.Errorf("pgtest: connect to %s: %w", database, err)
 	}
