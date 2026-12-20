@@ -22,7 +22,7 @@ concurrency:
 jobs:
   library:
     name: library
-    uses: a1exv1/go-platform-ci/.github/workflows/go-library.yml@v0.5.0
+    uses: a1exv1/go-platform-ci/.github/workflows/go-library.yml@v0.6.0
     permissions:
       contents: read
       security-events: write # SARIF golangci-lint в code scanning
@@ -30,7 +30,7 @@ jobs:
   # Модуль examples/ (свой go.mod с River): рецепты README проверяются тем же workflow.
   examples:
     name: examples
-    uses: a1exv1/go-platform-ci/.github/workflows/go-library.yml@v0.5.0
+    uses: a1exv1/go-platform-ci/.github/workflows/go-library.yml@v0.6.0
     with:
       working-directory: examples
       artifact-prefix: examples-
@@ -44,7 +44,7 @@ jobs:
     name: ci-ok
     if: always()
     needs: [library, examples]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-slim
     permissions: {}
     steps:
       - name: check results

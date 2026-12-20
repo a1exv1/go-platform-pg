@@ -38,7 +38,3 @@ linters:
               desc: gRPC в графе библиотек запрещён
             - pkg: github.com/a1exv1/go-platform-otelx
               desc: модули технологий не зависят друг от друга
-
-run:
-  build-tags:
-    - integration
