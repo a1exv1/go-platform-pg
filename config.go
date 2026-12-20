@@ -195,21 +195,9 @@ func poolConfig(c Config) (*pgxpool.Config, error) {
 		{Key: "user", Value: c.User},
 		{Key: "sslmode", Value: c.SSLMode},
 		{Key: "sslrootcert", Value: c.SSLRootCert},
-		{Key: "sslcert", Value: ""},
-		{Key: "sslkey", Value: ""},
-		{Key: "sslpassword", Value: ""},
-		{Key: "sslcertmode", Value: "allow"},
-		{Key: "sslsni", Value: "1"},
-		{Key: "sslnegotiation", Value: "postgres"},
-		{Key: "passfile", Value: ""},
 		{Key: "connect_timeout", Value: connectTimeoutSeconds(c.ConnectTimeout)},
-		{Key: "target_session_attrs", Value: "any"},
-		{Key: "channel_binding", Value: "prefer"},
-		{Key: "require_auth", Value: ""},
-		{Key: "min_protocol_version", Value: "3.0"},
-		{Key: "max_protocol_version", Value: "3.0"},
 	}
-	pc, err := pgxpool.ParseConfig(connstr.Build(kvs))
+	pc, err := pgxpool.ParseConfig(connstr.Build(append(kvs, connstr.EnvDefaults()...)))
 	if err != nil {
 		return nil, serviceEnvError(err)
 	}
@@ -245,7 +233,10 @@ func runtimeParams(c Config) map[string]string {
 		p["search_path"] = c.SearchPath
 	}
 	if c.StatementTimeout > 0 {
-		p["statement_timeout"] = strconv.FormatInt(c.StatementTimeout.Milliseconds(), 10)
+		// statement_timeout задаётся в миллисекундах; округление вверх:
+		// иначе таймаут меньше 1ms стал бы 0, то есть отключил бы ограничение.
+		ms := (c.StatementTimeout + time.Millisecond - 1) / time.Millisecond
+		p["statement_timeout"] = strconv.FormatInt(int64(ms), 10)
 	}
 	return p
 }

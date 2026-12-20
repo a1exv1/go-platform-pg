@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-20
+
+### Исправлено
+
+- Запросы `AfterConnect` больше не получают в спанах и метриках `db.operation.name=BEGIN`, когда новое соединение открывает `BEGIN`.
+- `DB.Start` при ошибке ждёт закрытия пула не дольше своего `ctx`: соединение, взятое из `Pool()` до `Start`, больше не блокирует запуск.
+- `pgtest`: служебные соединения (миграция шаблона, `Config`, `DB`) больше не читают переменные `PG*`, кроме `PGSERVICE` и `PGSERVICEFILE`.
+- `StatementTimeout` округляется вверх до миллисекунд: значение меньше 1 ms раньше отключало ограничение.
+
+### Что сделать руками
+
+Ничего.
+
 ## [0.1.0] - 2026-12-19
 
 Первая версия. Требует `github.com/a1exv1/go-platform-core` v0.4.0, `github.com/jackc/pgx/v5` v5.13.0, Go 1.26.
@@ -27,5 +40,6 @@
 
 Ничего.
 
-[Unreleased]: https://github.com/a1exv1/go-platform-pg/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/a1exv1/go-platform-pg/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/a1exv1/go-platform-pg/releases/tag/v0.1.1
 [0.1.0]: https://github.com/a1exv1/go-platform-pg/releases/tag/v0.1.0

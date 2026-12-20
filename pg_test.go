@@ -3,9 +3,13 @@ package pg
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/a1exv1/go-platform-core/config"
 	"github.com/a1exv1/go-platform-core/health"
@@ -111,3 +115,27 @@ func TestCheckReportsLastConnectError(t *testing.T) {
 type fakePinger struct{ err error }
 
 func (f fakePinger) Ping(context.Context) error { return f.err }
+
+// TestAfterConnectDropsTxOp: если BEGIN открывает новое соединение, запросы
+// AfterConnect не должны получать в трейсере метку BEGIN.
+func TestAfterConnectDropsTxOp(t *testing.T) {
+	t.Parallel()
+	got := "unset"
+	db, err := New(testConfig(), WithLogger(slog.New(slog.DiscardHandler)),
+		WithPoolConfig(func(pc *pgxpool.Config) {
+			pc.AfterConnect = func(ctx context.Context, _ *pgx.Conn) error {
+				got = txOpFrom(ctx)
+				return nil
+			}
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Stop(context.Background()) })
+	if err := db.Pool().Config().AfterConnect(withTxOp(t.Context(), "BEGIN"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if got != "" {
+		t.Fatalf("txOpFrom in AfterConnect = %q, want empty", got)
+	}
+}

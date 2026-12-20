@@ -97,3 +97,35 @@ func TestTLSWarning(t *testing.T) {
 		t.Fatalf("warning with SSLMode disable:\n%s", logs2.String())
 	}
 }
+
+// TestStartFailureHonoursContext: при ошибке Start ждёт закрытия пула не
+// дольше ctx, даже если соединение пула кто-то держит.
+func TestStartFailureHonoursContext(t *testing.T) {
+	t.Parallel()
+	db, err := pg.New(srv.Config(t), quietLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := db.Pool().Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	done := make(chan error, 1)
+	go func() { done <- db.Start(ctx) }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("Start = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("Start did not return after ctx was cancelled while a connection is held")
+	}
+	conn.Release()
+	stop, cancelStop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancelStop()
+	if err := db.Stop(stop); err != nil {
+		t.Fatalf("Stop after release = %v", err)
+	}
+}

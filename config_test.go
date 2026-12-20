@@ -200,6 +200,18 @@ func TestPoolConfigRuntimeParams(t *testing.T) {
 			"search_path":       "orders, public",
 			"statement_timeout": "3000",
 		}},
+		// statement_timeout задаётся в миллисекундах: дробная часть
+		// округляется вверх, иначе 500µs стали бы 0 — без ограничения.
+		{
+			"sub-millisecond timeout",
+			Config{Database: "app", User: "u", StatementTimeout: 500 * time.Microsecond},
+			map[string]string{"statement_timeout": "1"},
+		},
+		{
+			"fractional timeout",
+			Config{Database: "app", User: "u", StatementTimeout: 1500 * time.Microsecond},
+			map[string]string{"statement_timeout": "2"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
