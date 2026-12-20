@@ -12,3 +12,7 @@ linters:
           deny:
             - pkg: google.golang.org/grpc
               desc: gRPC в графе библиотек запрещён
+
+run:
+  build-tags:
+    - integration
