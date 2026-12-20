@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### Изменено
+
+- Общий CI `go-platform-ci` поднят с `v0.5.0` до `v0.6.0`: линтер проверяет файлы с тегом `integration`, запрещён `http.DefaultServeMux`, `release-check` ждёт конца CI на коммите, итоговая задача `ci-ok` идёт на `ubuntu-slim`. Код модуля и `go.mod` это обновление не затрагивает.
+- Renovate читает модуль `examples/` пресетом `go-platform-ci`: локальный `customManagers` из `renovate.json` и строка `run.build-tags` из `.golangci.local.yml` убраны — это теперь умолчания общего CI.
+
+### Что сделать руками
+
+Ничего.
+
 ## [0.1.1] - 2026-12-20
 
 ### Исправлено
